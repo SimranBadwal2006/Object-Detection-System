@@ -42,6 +42,12 @@ python main.py
 ### Real-Time Detection
 ![Detection](Screenshot/{36B29AD6-60E5-4486-AFCE-751D03B387C2}.png)
 
+## Model
+
+This project uses YOLOv8 for object detection.
+
+Download the model weights separately before running the project.
+
 ## 🎯 Applications
 
 * Smart Surveillance
