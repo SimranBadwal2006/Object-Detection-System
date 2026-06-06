@@ -1,0 +1,136 @@
+from ultralytics import YOLO
+import cv2
+import pyttsx3
+import tkinter as tk
+from tkinter import filedialog
+import threading
+
+# Load YOLO model
+model = YOLO("yolov8s.pt")
+
+# Voice
+engine = pyttsx3.init()
+engine.setProperty('rate', 150)
+
+running = False
+cap = None
+detected_objects = set()
+
+# 🎥 CAMERA FUNCTION (OpenCV window → smooth)
+def camera_loop():
+    global running, cap
+
+    cap = cv2.VideoCapture(0)
+
+    cv2.namedWindow("Live Detection", cv2.WINDOW_NORMAL)
+    cv2.setWindowProperty("Live Detection",
+                          cv2.WND_PROP_FULLSCREEN,
+                          cv2.WINDOW_FULLSCREEN)
+
+    while running:
+        ret, frame = cap.read()
+        if not ret:
+            break
+
+        frame = cv2.resize(frame, (1280, 720))
+        results = model(frame)
+
+        for r in results:
+            for box in r.boxes:
+                cls = int(box.cls[0])
+                label = model.names[cls]
+                confidence = float(box.conf[0])
+
+                if confidence < 0.6:
+                    continue
+
+                x1, y1, x2, y2 = map(int, box.xyxy[0])
+
+                cv2.rectangle(frame, (x1, y1), (x2, y2),
+                              (0, 255, 0), 2)
+                cv2.putText(frame, label, (x1, y1 - 10),
+                            cv2.FONT_HERSHEY_SIMPLEX, 1,
+                            (0, 255, 0), 2)
+
+                if label not in detected_objects:
+                    engine.say(label)
+                    engine.runAndWait()
+                    detected_objects.add(label)
+
+        cv2.imshow("Live Detection", frame)
+
+        if cv2.waitKey(1) & 0xFF == ord('q'):
+            stop_camera()
+
+    cap.release()
+    cv2.destroyAllWindows()
+
+# ▶️ Start camera
+def start_camera():
+    global running
+    if not running:
+        running = True
+        threading.Thread(target=camera_loop).start()
+
+# ⛔ Stop camera
+def stop_camera():
+    global running
+    running = False
+
+# 🖼️ Upload Image
+def upload_image():
+    file_path = filedialog.askopenfilename()
+    if not file_path:
+        return
+
+    img = cv2.imread(file_path)
+    results = model(img)
+
+    for r in results:
+        for box in r.boxes:
+            cls = int(box.cls[0])
+            label = model.names[cls]
+            confidence = float(box.conf[0])
+
+            if confidence < 0.6:
+                continue
+
+            x1, y1, x2, y2 = map(int, box.xyxy[0])
+
+            cv2.rectangle(img, (x1, y1), (x2, y2),
+                          (0, 255, 0), 2)
+            cv2.putText(img, label, (x1, y1 - 10),
+                        cv2.FONT_HERSHEY_SIMPLEX, 1,
+                        (0, 255, 0), 2)
+
+            engine.say(label)
+            engine.runAndWait()
+
+    cv2.imshow("Image Detection", img)
+    cv2.waitKey(0)
+    cv2.destroyAllWindows()
+
+# 🖥️ GUI (ONLY buttons → no flicker)
+root = tk.Tk()
+root.title("AI Object Detection App")
+root.geometry("400x200")
+
+tk.Label(root, text="AI Object Detection",
+         font=("Arial", 16)).pack(pady=10)
+
+tk.Button(root, text="Start Camera",
+          command=start_camera,
+          bg="green", fg="white",
+          width=20).pack(pady=5)
+
+tk.Button(root, text="Stop Camera",
+          command=stop_camera,
+          bg="red", fg="white",
+          width=20).pack(pady=5)
+
+tk.Button(root, text="Upload Image",
+          command=upload_image,
+          bg="blue", fg="white",
+          width=20).pack(pady=5)
+
+root.mainloop()
